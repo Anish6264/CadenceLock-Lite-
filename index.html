@@ -1,0 +1,881 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>CadenceLock</title>
+    <meta
+      name="claude:search"
+      content="CadenceLock is a keystroke dynamics authenticator. You enroll a passphrase by typing it three times, then unlock by typing it again and the app compares your inter-key timing rhythm. It shows expected versus actual timing bars like lock tumbler pins, a tolerance slider and an attempt history. Similar to a biometric typing-rhythm login demo."
+    />
+    <style>
+      :root {
+        --bg: #eef1f4;
+        --surface: #fff;
+        --ink: #14202b;
+        --muted: #5b6876;
+        --line: #c9d1da;
+        --accent: #8a6a1f;
+        --ok: #1b7a5f;
+        --bad: #b3372f;
+        --pin: #9aa8b6;
+        box-sizing: border-box;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+          --bg: #121a22;
+          --surface: #1b2631;
+          --ink: #e8edf2;
+          --muted: #9aa8b6;
+          --line: #32414f;
+          --accent: #d9b45a;
+          --ok: #4cc9a0;
+          --bad: #ff7b6f;
+          --pin: #566676;
+        }
+      }
+      :root[data-theme="dark"] {
+        --bg: #121a22;
+        --surface: #1b2631;
+        --ink: #e8edf2;
+        --muted: #9aa8b6;
+        --line: #32414f;
+        --accent: #d9b45a;
+        --ok: #4cc9a0;
+        --bad: #ff7b6f;
+        --pin: #566676;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: inherit;
+      }
+      html {
+        height: 100%;
+        scroll-padding-top: env(safe-area-inset-top, 0px);
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        display: grid;
+        gap: 20px;
+      }
+      h1 {
+        font:
+          700 2.2rem/1.1 "Iowan Old Style",
+          Georgia,
+          serif;
+        margin: 0;
+      }
+      h2 {
+        font:
+          600 1.25rem/1.2 "Iowan Old Style",
+          Georgia,
+          serif;
+        margin: 0 0 12px;
+      }
+      .lede {
+        color: var(--muted);
+        margin: 6px 0 0;
+        max-width: 60ch;
+      }
+      .grid {
+        display: grid;
+        gap: 20px;
+        grid-template-columns: 1fr 1fr;
+      }
+      @media (max-width: 760px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+      }
+      section {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 18px;
+        min-width: 0;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin: 12px 0 4px;
+      }
+      input[type="text"],
+      input[type="password"] {
+        width: 100%;
+        font:
+          1.1rem ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        background: var(--bg);
+        color: var(--ink);
+      }
+      input:disabled {
+        opacity: 0.5;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin-top: 12px;
+      }
+      button {
+        font: inherit;
+        font-weight: 600;
+        padding: 9px 16px;
+        border-radius: 4px;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: var(--bg);
+        cursor: pointer;
+      }
+      button.ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .runs {
+        display: flex;
+        gap: 6px;
+        margin-left: auto;
+      }
+      .runs i {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid var(--pin);
+      }
+      .runs i.done {
+        background: var(--ok);
+        border-color: var(--ok);
+      }
+      .msg {
+        min-height: 1.5em;
+        margin: 10px 0 0;
+        font-size: 0.95rem;
+      }
+      .msg.err {
+        color: var(--bad);
+      }
+      output.result {
+        display: block;
+        margin-top: 14px;
+        padding: 12px;
+        border-left: 6px solid var(--pin);
+        background: var(--bg);
+        border-radius: 0 4px 4px 0;
+      }
+      output.result.unlocked {
+        border-color: var(--ok);
+      }
+      output.result.denied {
+        border-color: var(--bad);
+      }
+      output.result strong {
+        font:
+          700 1.4rem "Iowan Old Style",
+          Georgia,
+          serif;
+        display: block;
+      }
+      .unlocked strong {
+        color: var(--ok);
+      }
+      .denied strong {
+        color: var(--bad);
+      }
+      .meter {
+        position: relative;
+        height: 10px;
+        background: var(--line);
+        border-radius: 5px;
+        margin: 10px 0 4px;
+      }
+      .meter b {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--pin);
+        border-radius: 5px;
+        transition:
+          width 0.35s ease,
+          background 0.2s;
+      }
+      .unlocked .meter b {
+        background: var(--ok);
+      }
+      .denied .meter b {
+        background: var(--bad);
+      }
+      .meter u {
+        position: absolute;
+        top: -4px;
+        bottom: -4px;
+        width: 2px;
+        background: var(--ink);
+        left: 75%;
+      }
+      input[type="range"] {
+        width: 100%;
+        accent-color: var(--accent);
+      }
+      .check {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-weight: 400;
+        margin-top: 12px;
+      }
+      .pins {
+        display: flex;
+        gap: 6px;
+        align-items: flex-end;
+        height: 170px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        border-bottom: 2px solid var(--ink);
+      }
+      .col {
+        flex: 1 0 34px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100%;
+        justify-content: flex-end;
+      }
+      .bars {
+        display: flex;
+        gap: 3px;
+        align-items: flex-end;
+        height: calc(100% - 22px);
+        width: 100%;
+        justify-content: center;
+      }
+      .bar {
+        width: 13px;
+        min-height: 2px;
+        height: var(--h, 0%);
+        background: var(--pin);
+        border-radius: 3px 3px 0 0;
+        transition: height 0.15s ease;
+      }
+      .bar.act.ok {
+        background: var(--ok);
+      }
+      .bar.act.bad {
+        background: var(--bad);
+      }
+      .bar.exp {
+        background: transparent;
+        border: 2px solid var(--accent);
+        border-bottom: 0;
+      }
+      .col span {
+        font:
+          600 0.95rem ui-monospace,
+          Menlo,
+          monospace;
+        height: 22px;
+      }
+      .legend {
+        display: flex;
+        gap: 16px;
+        margin-top: 8px;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .legend i {
+        display: inline-block;
+        width: 12px;
+        height: 12px;
+        margin-right: 6px;
+        vertical-align: -1px;
+        border-radius: 2px;
+      }
+      ol.hist {
+        margin: 0;
+        padding-left: 1.2em;
+      }
+      ol.hist li {
+        margin: 4px 0;
+      }
+      .ok-t {
+        color: var(--ok);
+        font-weight: 600;
+      }
+      .bad-t {
+        color: var(--bad);
+        font-weight: 600;
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>CadenceLock</h1>
+        <p class="lede">
+          Your passphrase is the key, and the rhythm you type it in is the lock.
+          Enroll once, then unlock by typing it with the same cadence.
+        </p>
+      </header>
+
+      <div class="grid">
+        <section aria-labelledby="h-enroll">
+          <h2 id="h-enroll">Enroll your rhythm</h2>
+          <form id="enrollForm" autocomplete="off">
+            <label for="phrase">Passphrase</label>
+            <input
+              type="text"
+              id="phrase"
+              value="script wars 2026"
+              minlength="6"
+              maxlength="40"
+              spellcheck="false"
+              autocomplete="off"
+            />
+            <label for="enrollInput">Type it exactly, then press Enter</label>
+            <input
+              type="text"
+              id="enrollInput"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+            />
+            <div class="row">
+              <button type="submit">Save run</button>
+              <button type="button" class="ghost" id="clearProfile">
+                Delete profile
+              </button>
+              <div
+                class="runs"
+                id="runDots"
+                role="img"
+                aria-label="0 of 3 runs saved"
+              >
+                <i></i><i></i><i></i>
+              </div>
+            </div>
+            <p class="msg" id="enrollMsg" role="status" aria-live="polite"></p>
+          </form>
+          <p class="muted" id="profileState"></p>
+        </section>
+
+        <section aria-labelledby="h-verify">
+          <h2 id="h-verify">Unlock</h2>
+          <form id="verifyForm" autocomplete="off">
+            <label for="verifyInput"
+              >Type your passphrase, then press Enter</label
+            >
+            <input
+              type="password"
+              id="verifyInput"
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+            />
+            <label for="tol">Tolerance: <span id="tolVal">25%</span></label>
+            <input
+              type="range"
+              id="tol"
+              min="5"
+              max="60"
+              step="5"
+              value="25"
+              aria-describedby="tolHelp"
+            />
+            <p class="muted" id="tolHelp"></p>
+            <label class="check"
+              ><input type="checkbox" id="norm" /> Normalized rhythm mode
+              (ignore overall speed)</label
+            >
+            <div class="row">
+              <button type="submit" id="unlockBtn">Unlock</button>
+            </div>
+          </form>
+          <output
+            class="result"
+            id="result"
+            for="verifyInput tol norm"
+            role="status"
+            aria-live="polite"
+          >
+            <strong>Waiting for an attempt</strong>
+            <span class="muted">Your similarity score will appear here.</span>
+          </output>
+        </section>
+      </div>
+
+      <section aria-labelledby="h-cad">
+        <h2 id="h-cad">Cadence</h2>
+        <div
+          class="pins"
+          id="pins"
+          role="img"
+          aria-label="Expected versus actual timing bars"
+        ></div>
+        <div class="legend">
+          <span
+            ><i style="border: 2px solid var(--accent)"></i>Expected gap</span
+          ><span><i style="background: var(--ok)"></i>Within tolerance</span
+          ><span><i style="background: var(--bad)"></i>Outside tolerance</span>
+        </div>
+        <p class="muted" id="cadNote">
+          Each pair is the gap before that character. Start typing to see it
+          live.
+        </p>
+      </section>
+
+      <section aria-labelledby="h-hist">
+        <h2 id="h-hist">Last 5 unlock attempts</h2>
+        <ol class="hist" id="history">
+          <li class="muted">No attempts yet.</li>
+        </ol>
+      </section>
+    </main>
+
+    <script>
+      (() => {
+        "use strict";
+        const $ = (s) => document.querySelector(s);
+        const PKEY = "cadencelock.profile",
+          HKEY = "cadencelock.history";
+        const RUNS_NEEDED = 3;
+
+        // ---- safe storage ----
+        const load = (k, d) => {
+          try {
+            const v = localStorage.getItem(k);
+            return v ? JSON.parse(v) : d;
+          } catch {
+            return d;
+          }
+        };
+        const save = (k, v) => {
+          try {
+            localStorage.setItem(k, JSON.stringify(v));
+          } catch {
+            /* storage unavailable */
+          }
+        };
+
+        let profile = load(PKEY, null);
+        let history = load(HKEY, []);
+        let runs = [];
+        let last = null; // last verification attempt, kept so slider changes can re-render it
+
+        // ---- timing helpers ----
+        function getIntervals(timestamps) {
+          const deltas = [];
+          for (let i = 1; i < timestamps.length; i++)
+            deltas.push(timestamps[i] - timestamps[i - 1]);
+          return deltas;
+        }
+        const sum = (a) => a.reduce((s, x) => s + x, 0);
+
+        // ---- keystroke capture: keeps `times` index-aligned with input.value ----
+        const BLOCKED = new Set([
+          "ArrowLeft",
+          "ArrowRight",
+          "ArrowUp",
+          "ArrowDown",
+          "Home",
+          "End",
+          "Delete",
+        ]);
+        function makeCapture(input, onChange) {
+          const cap = {
+            times: [],
+            intervals() {
+              return getIntervals(cap.times);
+            },
+            reset() {
+              cap.times = [];
+              input.value = "";
+              onChange(cap);
+            },
+          };
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") return;
+            if (e.repeat) {
+              e.preventDefault();
+              return;
+            } // held-down keys are ignored
+            if (BLOCKED.has(e.key)) {
+              e.preventDefault();
+              return;
+            } // caret stays at the end
+            // Only a real character records a time: Shift, Backspace, etc. have key.length > 1.
+            if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey)
+              cap.times.push(performance.now());
+          });
+          input.addEventListener("input", () => {
+            // One timestamp per character: Backspace, selection delete or cut pops the extras.
+            const n = input.value.length;
+            while (cap.times.length > n) cap.times.pop();
+            while (cap.times.length < n) cap.times.push(performance.now()); // IME or mobile fallback
+            onChange(cap);
+          });
+          ["paste", "copy", "cut", "drop", "contextmenu"].forEach((ev) =>
+            input.addEventListener(ev, (e) => e.preventDefault()),
+          );
+          input.addEventListener("mousedown", (e) => {
+            e.preventDefault();
+            input.focus();
+          });
+          return cap;
+        }
+
+        // ---- scoring ----
+        // Per gap: similarity = max(0, 1 - |actual - expected| / expected). Overall = mean x 100.
+        // Normalized mode first rescales actual gaps so total typing time matches the profile.
+        function score(expected, actual, normalized) {
+          const n = Math.min(expected.length, actual.length);
+          const e = expected.slice(0, n),
+            a = actual.slice(0, n);
+          const k = normalized && sum(a) > 0 ? sum(e) / sum(a) : 1;
+          const gaps = e.map((exp, i) => {
+            const act = a[i] * k;
+            const err = Math.abs(act - exp) / Math.max(exp, 1);
+            return { exp, act, err, sim: Math.max(0, 1 - err) };
+          });
+          const pct = gaps.length
+            ? (100 * sum(gaps.map((g) => g.sim))) / gaps.length
+            : 0;
+          return { gaps, pct };
+        }
+
+        // ---- cadence rendering ----
+        const pins = $("#pins");
+        function renderCadence(phrase, expected, gaps, tolFrac) {
+          pins.replaceChildren();
+          const count = Math.max(phrase.length - 1, 0);
+          const max = Math.max(
+            1,
+            ...(expected || []),
+            ...gaps.map((g) => g.act),
+          );
+          for (let i = 0; i < count; i++) {
+            const col = document.createElement("div");
+            col.className = "col";
+            const bars = document.createElement("div");
+            bars.className = "bars";
+            const g = gaps[i];
+            const ev = expected && expected[i] != null ? expected[i] : null;
+            if (ev != null) {
+              const b = document.createElement("div");
+              b.className = "bar exp";
+              b.style.setProperty("--h", (ev / max) * 100 + "%");
+              b.title = "Expected " + Math.round(ev) + " ms";
+              bars.append(b);
+            }
+            if (g) {
+              const b = document.createElement("div");
+              b.className =
+                "bar act " + (ev == null || g.err <= tolFrac ? "ok" : "bad");
+              b.style.setProperty("--h", (g.act / max) * 100 + "%");
+              b.title = "Actual " + Math.round(g.act) + " ms";
+              bars.append(b);
+            }
+            const lab = document.createElement("span");
+            lab.textContent = phrase[i + 1] === " " ? "␣" : phrase[i + 1];
+            col.append(bars, lab);
+            pins.append(col);
+          }
+        }
+
+        // ---- controls ----
+        const tol = $("#tol"),
+          norm = $("#norm");
+        const tolFrac = () => +tol.value / 100;
+        const threshold = () => 100 - +tol.value;
+        function updateTolText() {
+          $("#tolVal").textContent = tol.value + "%";
+          $("#tolHelp").textContent =
+            "Each gap may drift ±" +
+            tol.value +
+            "%. You need at least " +
+            threshold() +
+            "% overall similarity to unlock.";
+        }
+
+        // ---- result + history ----
+        const resultEl = $("#result");
+        function showResult() {
+          if (!last) return;
+          const ok = last.match && last.pct >= threshold();
+          resultEl.className = "result " + (ok ? "unlocked" : "denied");
+          const pctTxt = last.pct.toFixed(1) + "%";
+          resultEl.replaceChildren();
+          const s = document.createElement("strong");
+          s.textContent = ok
+            ? "Unlocked: " + pctTxt + " match"
+            : last.match
+              ? "Denied: " + pctTxt + " match"
+              : "Denied: wrong passphrase";
+          const m = document.createElement("div");
+          m.className = "meter";
+          const f = document.createElement("b");
+          f.style.width = last.pct + "%";
+          const t = document.createElement("u");
+          t.style.left = threshold() + "%";
+          m.append(f, t);
+          const d = document.createElement("span");
+          d.className = "muted";
+          d.textContent = last.match
+            ? "Needs " +
+              threshold() +
+              "% or more (" +
+              (last.normalized ? "normalized" : "strict ms") +
+              " mode)."
+            : "The text must match the enrolled passphrase first.";
+          resultEl.append(s, m, d);
+        }
+        function renderHistory() {
+          const ol = $("#history");
+          ol.replaceChildren();
+          if (!history.length) {
+            const li = document.createElement("li");
+            li.className = "muted";
+            li.textContent = "No attempts yet.";
+            ol.append(li);
+            return;
+          }
+          history.forEach((h) => {
+            const li = document.createElement("li");
+            const tag = document.createElement("span");
+            tag.className = h.ok ? "ok-t" : "bad-t";
+            tag.textContent = h.ok ? "Unlocked" : "Denied";
+            li.append(
+              tag,
+              " at " +
+                new Date(h.t).toLocaleTimeString() +
+                ": " +
+                h.pct.toFixed(1) +
+                "% (" +
+                (h.normalized ? "normalized" : "strict") +
+                ", needed " +
+                h.need +
+                "%)",
+            );
+            ol.append(li);
+          });
+        }
+
+        // ---- enrollment ----
+        const phraseEl = $("#phrase"),
+          enrollMsg = $("#enrollMsg");
+        const say = (msg, err) => {
+          enrollMsg.textContent = msg;
+          enrollMsg.className = "msg" + (err ? " err" : "");
+        };
+        function updateEnrollUI() {
+          const dots = document.querySelectorAll("#runDots i");
+          dots.forEach((d, i) => d.classList.toggle("done", i < runs.length));
+          $("#runDots").setAttribute(
+            "aria-label",
+            runs.length + " of " + RUNS_NEEDED + " runs saved",
+          );
+          $("#profileState").textContent = profile
+            ? "Profile saved: " +
+              profile.intervals.length +
+              " gaps for a " +
+              profile.phrase.length +
+              "-character passphrase."
+            : "No profile yet. Complete " +
+              RUNS_NEEDED +
+              " runs to enable unlocking.";
+          $("#verifyInput").disabled = !profile;
+          $("#unlockBtn").disabled = !profile;
+          phraseEl.disabled = runs.length > 0;
+        }
+        function avgRuns() {
+          return runs[0].map(
+            (_, i) => sum(runs.map((r) => r[i])) / runs.length,
+          );
+        }
+        const enrollCap = makeCapture($("#enrollInput"), (cap) => {
+          const phrase = phraseEl.value;
+          const exp = runs.length ? avgRuns() : null;
+          const gaps = score(
+            exp || cap.intervals(),
+            cap.intervals(),
+            false,
+          ).gaps;
+          renderCadence(phrase, exp, gaps, tolFrac());
+        });
+        $("#enrollForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const phrase = phraseEl.value;
+          if (phrase.length < 6) {
+            say("Use a passphrase of at least 6 characters.", true);
+            return;
+          }
+          if ($("#enrollInput").value !== phrase) {
+            say("That did not match the passphrase. Type it again.", true);
+            enrollCap.reset();
+            return;
+          }
+          runs.push(enrollCap.intervals());
+          enrollCap.reset();
+          if (runs.length < RUNS_NEEDED) {
+            say(
+              "Run " +
+                runs.length +
+                " of " +
+                RUNS_NEEDED +
+                " saved. Type it again at your natural pace.",
+            );
+          } else {
+            profile = { phrase, intervals: avgRuns(), enrolledAt: Date.now() };
+            save(PKEY, profile);
+            runs = [];
+            say("Profile saved. You can unlock now.");
+          }
+          updateEnrollUI();
+        });
+        phraseEl.addEventListener("input", () => {
+          runs = [];
+          enrollCap.reset();
+          say("");
+          updateEnrollUI();
+        });
+        $("#clearProfile").addEventListener("click", () => {
+          try {
+            localStorage.removeItem(PKEY);
+          } catch {
+            /* ignore */
+          }
+          profile = null;
+          runs = [];
+          last = null;
+          history = [];
+          try {
+            localStorage.removeItem(HKEY);
+          } catch {
+            /* ignore */
+          }
+          renderHistory();
+          enrollCap.reset();
+          verifyCap.reset();
+          pins.replaceChildren();
+          resultEl.className = "result";
+          resultEl.innerHTML =
+            '<strong>Waiting for an attempt</strong><span class="muted">Your similarity score will appear here.</span>';
+          say("Profile deleted.");
+          updateEnrollUI();
+        });
+
+        // ---- verification ----
+        const verifyCap = makeCapture($("#verifyInput"), (cap) => {
+          if (!profile) return;
+          const gaps = score(
+            profile.intervals,
+            cap.intervals(),
+            norm.checked,
+          ).gaps;
+          renderCadence(profile.phrase, profile.intervals, gaps, tolFrac());
+        });
+        $("#verifyForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          if (!profile) return;
+          const typed = $("#verifyInput").value;
+          const intervals = verifyCap.intervals();
+          const match = typed === profile.phrase;
+          const sc = match
+            ? score(profile.intervals, intervals, norm.checked)
+            : { gaps: [], pct: 0 };
+          verifyCap.reset();
+          last = {
+            match,
+            pct: sc.pct,
+            normalized: norm.checked,
+            gaps: sc.gaps,
+          };
+          renderCadence(profile.phrase, profile.intervals, sc.gaps, tolFrac());
+          $("#cadNote").textContent = match
+            ? "Showing your last attempt against the enrolled rhythm."
+            : "Passphrase text did not match, so no rhythm was scored.";
+          showResult();
+          history = [
+            {
+              t: Date.now(),
+              pct: sc.pct,
+              ok: match && sc.pct >= threshold(),
+              normalized: norm.checked,
+              need: threshold(),
+            },
+            ...history,
+          ].slice(0, 5);
+          save(HKEY, history);
+          renderHistory();
+        });
+        tol.addEventListener("input", () => {
+          updateTolText();
+          if (last && profile) {
+            showResult();
+            if (!verifyCap.times.length)
+              renderCadence(
+                profile.phrase,
+                profile.intervals,
+                last.gaps,
+                tolFrac(),
+              );
+          }
+        });
+
+        updateTolText();
+        updateEnrollUI();
+        renderHistory();
+        if (profile)
+          renderCadence(profile.phrase, profile.intervals, [], tolFrac());
+      })();
+    </script>
+  </body>
+</html>
