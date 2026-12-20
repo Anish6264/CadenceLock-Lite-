@@ -4,7 +4,7 @@ A keystroke-rhythm authenticator in vanilla HTML, CSS and JavaScript. It checks 
 
 **Live site:** _add your deployed URL here_
 
- Screenshots
+ Screenrecording
 https://github.com/user-attachments/assets/f547ef90-1c2e-47a7-91a2-b2337f490202
 
 How it works
