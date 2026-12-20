@@ -2,7 +2,7 @@
 
 A keystroke-rhythm authenticator in vanilla HTML, CSS and JavaScript. It checks what you type and the timing between your keystrokes.
 
-**Live site:** _add your deployed URL here_
+**Live site:** (https://cadencelock-lite-iota.vercel.app/)
 
  Screenrecording
 https://github.com/user-attachments/assets/f547ef90-1c2e-47a7-91a2-b2337f490202
