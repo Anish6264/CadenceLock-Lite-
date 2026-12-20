@@ -24,6 +24,7 @@ Input hygiene
 - Backspace and clearing are handled in `makeCapture()`.
 
 Questions
+
 Q1: 5 letters, 2 Backspaces, then Shift + a letter?**
 In `makeCapture()`, the `keydown` handler only records a timestamp when `e.key.length === 1`, so Shift and Backspace never add one. The `input` handler then pops timestamps until `cap.times.length === input.value.length`, which keeps the array aligned with the text. Emptying the field leaves an empty array.
 
